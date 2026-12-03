@@ -1,7 +1,7 @@
 # Tests de plugins de FacturaScripts con Docker
 
-Ejecuta los **tests unitarios de tus plugins** en **5 instalaciones limpias de FacturaScripts, una por
-cada versión de PHP (8.1, 8.2, 8.3, 8.4 y 8.5)** y con MySQL y PostgreSQL, igual que el CI de GitHub:
+Ejecuta los **tests unitarios de tus plugins** en **6 instalaciones limpias de FacturaScripts, una por
+cada versión de PHP (8.1, 8.2, 8.3, 8.4, 8.5 y 8.6)** y con MySQL y PostgreSQL, igual que el CI de GitHub:
 con el core de la rama **master** de FacturaScripts.
 No instalas PHP, Composer ni bases de datos: todo va en contenedores Docker.
 
@@ -106,7 +106,7 @@ PHP   BD        Estado  Segundos Resumen
 8.1   mysql     OK      22       OK (83 tests, 287 assertions)
 8.2   mysql     FALLO   14       Tests: 83, Assertions: 280, Failures: 1.
 ...
-Combinaciones correctas: 9 de 10. Logs en: .../fs-test-runner/logs
+Combinaciones correctas: 11 de 12. Logs en: .../fs-test-runner/logs
 ```
 
 | Estado | Significado |
@@ -127,7 +127,7 @@ salida es `0` solo si todo está en `OK`, así que también sirve en integració
 
 ```bash
 bash run-tests.sh --php 8.3              # solo PHP 8.3 (rápido, para el día a día)
-bash run-tests.sh --php 8.1,8.5          # solo esas versiones
+bash run-tests.sh --php 8.1,8.6          # solo esas versiones
 bash run-tests.sh --db postgres          # solo PostgreSQL (también: mysql, mariadb)
 bash run-tests.sh --filter MiClaseTest   # solo una clase o método de test
 bash run-tests.sh --core /ruta/a/core    # usa tu propio core en vez de descargar el de master
@@ -146,7 +146,7 @@ ejecuta `bash run-tests.sh` completo.
 ## 4. Probar el core
 
 Si trabajas en el propio core de FacturaScripts, `--test-core` ejecuta su suite de tests
-(`phpunit.xml`) en las 5 versiones de PHP con MySQL y PostgreSQL, sin plugins. `plugins.txt` no se usa.
+(`phpunit.xml`) en las 6 versiones de PHP con MySQL y PostgreSQL, sin plugins. `plugins.txt` no se usa.
 
 **El core de la rama master de GitHub** (no necesitas tener el core en tu equipo):
 

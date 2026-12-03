@@ -17,7 +17,7 @@
 
 #
 # Lanza los tests unitarios de tus plugins de FacturaScripts en contenedores Docker
-# (una instalación por versión de PHP, de la 8.1 a la 8.5) contra MySQL, PostgreSQL o MariaDB.
+# (una instalación por versión de PHP, de la 8.1 a la 8.6) contra MySQL, PostgreSQL o MariaDB.
 #
 # Configuración: edita plugins.txt (rutas de tus plugins) y ejecuta ./run-tests.sh
 # Uso:           ./run-tests.sh [opciones]       (ver ./run-tests.sh --ayuda)
@@ -38,7 +38,7 @@ cd "$AQUI" || exit 1
 
 # Valores por defecto (las opciones de la línea de comandos los sustituyen).
 FS_CORE=""
-PHP_VERSIONS="8.1 8.2 8.3 8.4 8.5"
+PHP_VERSIONS="8.1 8.2 8.3 8.4 8.5 8.6"
 DATABASES="mysql postgres"
 
 FILTRO=""
@@ -53,7 +53,7 @@ ayuda() {
     cat <<'AYUDA'
 Uso: ./run-tests.sh [opciones]
 
-  --php 8.3,8.4        Versiones de PHP a usar (8.1 a 8.5). Por defecto, las cinco.
+  --php 8.3,8.4        Versiones de PHP a usar (8.1 a 8.6). Por defecto, las seis.
   --db mysql,postgres  Bases de datos: mysql, postgres y/o mariadb. Por defecto, mysql y postgres.
   --core RUTA          Usa tu propio core de FacturaScripts en vez de descargar el de la rama master.
   --filter Nombre      Ejecuta solo una clase o método de test (--filter de PHPUnit).
@@ -129,8 +129,8 @@ esac
 
 for v in $PHP_VERSIONS; do
     case "$v" in
-        8.1 | 8.2 | 8.3 | 8.4 | 8.5) ;;
-        *) fallar "versión de PHP no soportada: $v (usa 8.1, 8.2, 8.3, 8.4 u 8.5)" ;;
+        8.1 | 8.2 | 8.3 | 8.4 | 8.5 | 8.6) ;;
+        *) fallar "versión de PHP no soportada: $v (usa 8.1, 8.2, 8.3, 8.4, 8.5 u 8.6)" ;;
     esac
 done
 for d in $DATABASES; do
