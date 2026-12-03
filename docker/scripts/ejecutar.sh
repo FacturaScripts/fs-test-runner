@@ -180,7 +180,12 @@ pasada() {
         if [ "$ruta" = "@core" ]; then
             args=(-c phpunit.xml)
         else
-            args=(-c phpunit-plugins.xml "$ruta")
+            # igual que la GitHub Action de los plugins: los tests se copian a Test/Plugins, que es
+            # donde el autoload del core (FacturaScripts\Test\ => Test/) encuentra las clases base
+            # compartidas por varios tests (p. ej. Modelo303TestCase)
+            rm -rf Test/Plugins
+            cp -r "$ruta" Test/Plugins || return 2
+            args=(-c phpunit-plugins.xml)
         fi
         [ -n "$filtro" ] && args+=(--filter "$filtro")
         salida=$(php vendor/bin/phpunit "${args[@]}" 2>&1)
@@ -199,6 +204,7 @@ pasada() {
 limpiar_al_terminar() {
     find Plugins -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null
     find MyFiles -mindepth 1 ! -name .gitignore -exec rm -rf {} + 2>/dev/null
+    rm -rf Test/Plugins
     limpiar_dinamic
 }
 
