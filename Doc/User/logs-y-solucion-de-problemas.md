@@ -26,12 +26,13 @@ Para repetir un caso concreto, limita la ejecución:
 
 1. **«no encuentro Docker» o «Docker no responde»**: instala y abre Docker. En WSL, activa tu distribución en Docker Desktop (Settings → Resources → WSL integration) y pulsa Apply & restart.
 2. **«Falta docker compose»**: actualiza Docker; se necesita `docker compose` v2.
-3. **«la carpeta del plugin no existe» o «falta facturascripts.ini»**: revisa las rutas de `plugins.txt`.
-4. **«necesita el plugin X»**: un plugin tiene una carpeta de tests extra cuyo `install-plugins.txt` lista un plugin que no está en `plugins.txt` ni junto al plugin. Añade su ruta.
-5. **«ningún plugin ... tiene la carpeta Test/main»**: el plugin no tiene tests donde el script los busca.
-6. **No se puede descargar el core**: la descarga consulta la API de GitHub; sin conexión o con el límite de peticiones agotado falla. Reintenta más tarde.
-7. **Estado `SIN-TEST`**: PHPUnit no encontró tests; revisa el valor de `--filter`.
-8. **Algo quedó en mal estado**: usa `./run-tests.sh --reset` para empezar de cero.
+3. **«no existe el archivo de plugins»**: la ruta de `--plugins-file` es relativa a la carpeta donde ejecutas el script; en caso de duda, usa la ruta absoluta.
+4. **«la carpeta del plugin no existe» o «falta facturascripts.ini»**: revisa las rutas del archivo de plugins (`plugins.txt` o el de `--plugins-file`).
+5. **«necesita el plugin X»**: un plugin tiene una carpeta de tests extra cuyo `install-plugins.txt` lista un plugin que no está en el archivo de plugins ni junto al plugin. Añade su ruta.
+6. **«ningún plugin ... tiene la carpeta Test/main»**: el plugin no tiene tests donde el script los busca.
+7. **No se puede descargar el core**: la descarga consulta la API de GitHub; sin conexión o con el límite de peticiones agotado falla. Reintenta más tarde.
+8. **Estado `SIN-TEST`**: PHPUnit no encontró tests; revisa el valor de `--filter`.
+9. **Algo quedó en mal estado**: usa `./run-tests.sh --reset` para empezar de cero.
 
 ⚠️ Si cortas una ejecución a medias pueden quedar restos en las instalaciones de pruebas; no es un problema, porque cada pasada empieza limpiando `Dinamic`, los plugins, `MyFiles` y la base de datos.
 
