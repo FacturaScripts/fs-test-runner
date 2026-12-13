@@ -20,7 +20,7 @@
  * Ordena los plugins a instalar, con las dependencias antes que el plugin que las necesita.
  *
  * Lee la clave "require" del facturascripts.ini de cada plugin. Una dependencia que no esté entre
- * los plugins disponibles se avisa por STDERR (hay que añadir su ruta a plugins.txt).
+ * los plugins disponibles se avisa por STDERR (hay que añadir su ruta a la lista de plugins).
  *
  * Uso: php ordenar-plugins.php <carpeta_con_los_plugins> Plugin1 Plugin2 ...
  * Salida: los nombres ordenados, separados por espacios.
@@ -50,7 +50,7 @@ function resolver(string $nombre, string $carpeta, array &$orden, array $visitan
 
     $ini = "$carpeta/$nombre/facturascripts.ini";
     if (!is_file($ini)) {
-        fwrite(STDERR, "AVISO: la dependencia '$nombre' no está en plugins.txt; añade su ruta o fallará la activación.\n");
+        fwrite(STDERR, "AVISO: la dependencia '$nombre' no está en la lista de plugins; añade su ruta o fallará la activación.\n");
         return;
     }
 

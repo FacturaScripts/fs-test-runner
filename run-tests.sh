@@ -19,7 +19,8 @@
 # Lanza los tests unitarios de tus plugins de FacturaScripts en contenedores Docker
 # (una instalación por versión de PHP, de la 8.1 a la 8.6) contra MySQL, PostgreSQL o MariaDB.
 #
-# Configuración: edita plugins.txt (rutas de tus plugins) y ejecuta ./run-tests.sh
+# Configuración: edita plugins.txt (rutas de tus plugins) y ejecuta ./run-tests.sh.
+# Con --plugins-file RUTA puedes usar un archivo de plugins fuera de la carpeta del proyecto.
 # Uso:           ./run-tests.sh [opciones]       (ver ./run-tests.sh --ayuda)
 #
 # Funciona en Linux, macOS y Windows (con Git Bash o WSL). Solo necesita Docker.
@@ -32,12 +33,23 @@ set -u
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL='*'
 
-# Carpeta donde está este script; todo se ejecuta desde ella.
-AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Carpeta donde estabas al lanzar el script: contra ella se resuelven las rutas relativas de las opciones.
+DIRECTORIO_INICIAL="$(pwd)"
+
+# Carpeta real de este script (sigue los enlaces simbólicos, para poder tenerlo en el $PATH);
+# todo se ejecuta desde ella.
+SCRIPTO="${BASH_SOURCE[0]}"
+while [ -L "$SCRIPTO" ]; do
+    carpeta="$(cd -P "$(dirname "$SCRIPTO")" && pwd)"
+    SCRIPTO="$(readlink "$SCRIPTO")"
+    [[ "$SCRIPTO" != /* ]] && SCRIPTO="$carpeta/$SCRIPTO"
+done
+AQUI="$(cd -P "$(dirname "$SCRIPTO")" && pwd)"
 cd "$AQUI" || exit 1
 
 # Valores por defecto (las opciones de la línea de comandos los sustituyen).
 FS_CORE=""
+ARCHIVO_PLUGINS="$AQUI/plugins.txt"
 PHP_VERSIONS="8.1 8.2 8.3 8.4 8.5 8.6"
 DATABASES="mysql postgres"
 
@@ -57,7 +69,9 @@ Uso: ./run-tests.sh [opciones]
   --db mysql,postgres  Bases de datos: mysql, postgres y/o mariadb. Por defecto, mysql y postgres.
   --core RUTA          Usa tu propio core de FacturaScripts en vez de descargar el de la rama master.
   --filter Nombre      Ejecuta solo una clase o método de test (--filter de PHPUnit).
-  --test-core          Ejecuta los tests del propio core (sin plugins; ignora plugins.txt).
+  --plugins-file RUTA  Usa otro archivo de plugins en vez del plugins.txt de la carpeta del script
+                       (ruta absoluta o relativa a la carpeta donde ejecutas el script).
+  --test-core          Ejecuta los tests del propio core (sin plugins; ignora el archivo de plugins).
                        Con --core RUTA prueba tu core local; si no, el de la rama master.
   --serial             Ejecuta las versiones de PHP y las bases de datos una detrás de otra en vez de a la vez.
   --update-core        Fuerza a descargar de nuevo el core de master (si hay commits nuevos se descarga solo).
@@ -65,7 +79,7 @@ Uso: ./run-tests.sh [opciones]
   --reset              Borra contenedores, volúmenes y caché (empieza de cero).
   --ayuda              Muestra esta ayuda.
 
-Las rutas de tus plugins se indican en plugins.txt.
+Las rutas de tus plugins se indican en plugins.txt, o en el archivo que indiques con --plugins-file.
 AYUDA
 }
 
@@ -86,12 +100,24 @@ normalizar_ruta() {
     echo "$ruta"
 }
 
+# Devuelve la ruta normalizada; si es relativa, la resuelve contra $1 (la carpeta base).
+resolver_ruta() {
+    local ruta
+    ruta="$(normalizar_ruta "$2")"
+    if [[ "$ruta" != /* ]]; then
+        ruta="${ruta#./}"
+        ruta="$1/$ruta"
+    fi
+    echo "$ruta"
+}
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --php) [ $# -ge 2 ] || fallar "--php necesita un valor"; PHP_VERSIONS="${2//,/ }"; shift 2 ;;
         --db) [ $# -ge 2 ] || fallar "--db necesita un valor"; DATABASES="${2//,/ }"; shift 2 ;;
         --core) [ $# -ge 2 ] || fallar "--core necesita un valor"; FS_CORE="$2"; shift 2 ;;
         --filter) [ $# -ge 2 ] || fallar "--filter necesita un valor"; FILTRO="$2"; shift 2 ;;
+        --plugins-file) [ $# -ge 2 ] || fallar "--plugins-file necesita un valor"; ARCHIVO_PLUGINS="$2"; shift 2 ;;
         --test-core) TEST_CORE=1; shift ;;
         --serial) SERIE=1; shift ;;
         --update-core) ACTUALIZAR_CORE=1; shift ;;
@@ -101,6 +127,14 @@ while [ $# -gt 0 ]; do
         *) ayuda; fallar "opción desconocida: $1" ;;
     esac
 done
+
+# Las rutas de --core y --plugins-file pueden ser absolutas o relativas a la carpeta donde
+# ejecutaste el script (no a la carpeta del proyecto, porque ya hemos hecho cd).
+[ -n "$ARCHIVO_PLUGINS" ] || fallar "--plugins-file necesita un valor"
+ARCHIVO_PLUGINS="$(resolver_ruta "$DIRECTORIO_INICIAL" "$ARCHIVO_PLUGINS")"
+if [ -n "$FS_CORE" ]; then
+    FS_CORE="$(resolver_ruta "$DIRECTORIO_INICIAL" "$FS_CORE")"
+fi
 
 # Ejecuta docker compose con el archivo de este proyecto (y el perfil de MariaDB, que es opcional).
 dc() {
@@ -147,30 +181,34 @@ EXTRAS=()
 EXTRA_RUTAS=()
 EXTRA_NOMBRES=()
 
-# Con --test-core se prueba el propio core (su suite de tests) y plugins.txt no se usa.
+# Con --test-core se prueba el propio core (su suite de tests) y el archivo de plugins no se usa.
 if [ "$TEST_CORE" -eq 0 ]; then
 
-# Lee plugins.txt: una ruta por línea, sin líneas vacías ni comentarios (#).
+[ -f "$ARCHIVO_PLUGINS" ] || fallar "no existe el archivo de plugins: $ARCHIVO_PLUGINS (revisa --plugins-file)"
+# Las rutas relativas de dentro del archivo se resuelven contra la carpeta donde está ese archivo.
+DIRECTORIO_ARCHIVO="$(cd -P "$(dirname "$ARCHIVO_PLUGINS")" && pwd)"
+
+# Lee el archivo de plugins: una ruta por línea, sin líneas vacías ni comentarios (#).
 while IFS= read -r linea || [ -n "$linea" ]; do
     linea="${linea%$'\r'}"
     linea="${linea#"${linea%%[![:space:]]*}"}"
     linea="${linea%"${linea##*[![:space:]]}"}"
     case "$linea" in '' | '#'*) continue ;; esac
-    linea="$(normalizar_ruta "$linea")"
-    [ -d "$linea" ] || fallar "la carpeta del plugin no existe: $linea (revisa plugins.txt)"
+    linea="$(resolver_ruta "$DIRECTORIO_ARCHIVO" "$linea")"
+    [ -d "$linea" ] || fallar "la carpeta del plugin no existe: $linea (revisa $ARCHIVO_PLUGINS)"
     [ -f "$linea/facturascripts.ini" ] || fallar "no es un plugin (falta facturascripts.ini): $linea"
     RUTAS+=("$linea")
     NOMBRES+=("$(basename "$linea")")
     [ -d "$linea/Test/main" ] && PRUEBAS+=("$(basename "$linea")")
-done < plugins.txt
+done < "$ARCHIVO_PLUGINS"
 
-[ ${#RUTAS[@]} -gt 0 ] || fallar "plugins.txt no tiene ninguna ruta. Añade la carpeta de tu plugin (mira el README)."
+[ ${#RUTAS[@]} -gt 0 ] || fallar "$ARCHIVO_PLUGINS no tiene ninguna ruta. Añade la carpeta de tu plugin (mira el README)."
 
 # Carpetas de tests adicionales: Test/<Carpeta> con un install-plugins.txt (lista de plugins separados
 # por comas, en orden de activación), como las que usa el CI de los plugins con plugins compatibles.
 # Cada una se prueba en una pasada aparte, con solo los plugins de su lista. Los plugins de la lista
-# que no estén en plugins.txt se buscan en la misma carpeta que el plugin (sus "hermanos") y solo se
-# usan en esa pasada.
+# que no estén en el archivo de plugins se buscan en la misma carpeta que el plugin (sus "hermanos")
+# y solo se usan en esa pasada.
 for i in "${!RUTAS[@]}"; do
     for carpeta in "${RUTAS[$i]}"/Test/*/; do
         [ -f "${carpeta}install-plugins.txt" ] || continue
@@ -182,7 +220,7 @@ for i in "${!RUTAS[@]}"; do
             case " ${NOMBRES[*]} ${EXTRA_NOMBRES[*]-} " in *" $dep "*) continue ;; esac
             hermano="$(dirname "${RUTAS[$i]}")/$dep"
             [ -f "$hermano/facturascripts.ini" ] \
-                || fallar "Test/$nombre_carpeta de ${NOMBRES[$i]} necesita el plugin $dep: añade su ruta a plugins.txt o ponlo en la misma carpeta que ${NOMBRES[$i]}."
+                || fallar "Test/$nombre_carpeta de ${NOMBRES[$i]} necesita el plugin $dep: añade su ruta a $ARCHIVO_PLUGINS o ponlo en la misma carpeta que ${NOMBRES[$i]}."
             EXTRA_RUTAS+=("$hermano")
             EXTRA_NOMBRES+=("$dep")
         done
@@ -190,12 +228,11 @@ for i in "${!RUTAS[@]}"; do
     done
 done
 
-[ ${#PRUEBAS[@]} -gt 0 ] || [ ${#EXTRAS[@]} -gt 0 ] || fallar "ningún plugin de plugins.txt tiene la carpeta Test/main con tests."
+[ ${#PRUEBAS[@]} -gt 0 ] || [ ${#EXTRAS[@]} -gt 0 ] || fallar "ningún plugin de $ARCHIVO_PLUGINS tiene la carpeta Test/main con tests."
 
 fi
 
 if [ -n "$FS_CORE" ]; then
-    FS_CORE="$(normalizar_ruta "$FS_CORE")"
     [ -f "$FS_CORE/Core/Kernel.php" ] || fallar "--core no apunta a un core de FacturaScripts: $FS_CORE"
 fi
 

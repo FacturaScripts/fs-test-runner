@@ -98,6 +98,17 @@ Escribe la ruta de la carpeta de cada plugin (la que contiene `facturascripts.in
   añade su ruta a `plugins.txt`.
 - Las líneas que empiezan por `#` son comentarios.
 
+Si no quieres editar el `plugins.txt` del proyecto, crea tu propio archivo con el mismo formato en
+cualquier carpeta y pásalo con `--plugins-file`:
+
+```bash
+bash run-tests.sh --plugins-file /home/TuUsuario/plugins/mis-plugins.txt
+```
+
+Las rutas relativas de `--plugins-file` se resuelven contra la carpeta donde ejecutas el script, y las
+rutas relativas de dentro del archivo, contra la carpeta donde está el archivo. Además no hace falta
+estar dentro de la carpeta del proyecto: ver [Ejecutarlo desde cualquier carpeta](#4-ejecutarlo-desde-cualquier-carpeta).
+
 ## 2. Leer el resultado
 
 ```
@@ -131,6 +142,7 @@ bash run-tests.sh --php 8.1,8.6          # solo esas versiones
 bash run-tests.sh --db postgres          # solo PostgreSQL (también: mysql, mariadb)
 bash run-tests.sh --filter MiClaseTest   # solo una clase o método de test
 bash run-tests.sh --core /ruta/a/core    # usa tu propio core en vez de descargar el de master
+bash run-tests.sh --plugins-file /ruta/a/mis-plugins.txt   # usa otro archivo de plugins
 bash run-tests.sh --test-core            # tests del core de master (ignora plugins.txt)
 bash run-tests.sh --test-core --core /ruta/a/core   # tests de tu propio core (ignora plugins.txt)
 bash run-tests.sh --serial               # una combinación detrás de otra (menos carga)
@@ -143,7 +155,46 @@ bash run-tests.sh --ayuda
 Consejo: mientras desarrollas usa `--php 8.3 --db mysql` (unos 25 segundos) y antes de publicar
 ejecuta `bash run-tests.sh` completo.
 
-## 4. Probar el core
+## 4. Ejecutarlo desde cualquier carpeta
+
+No hace falta estar dentro de la carpeta del proyecto para ejecutarlo. El script encuentra solo su
+carpeta (aunque lo lances por una ruta absoluta, un symlink o el `$PATH`) y las rutas relativas de
+`--plugins-file` y `--core` se resuelven contra la carpeta desde la que lo lanzas.
+
+Para no escribir la ruta completa, añade la carpeta del proyecto al `$PATH`.
+
+**Linux / macOS** (en `~/.bashrc` o `~/.zshrc`):
+
+```bash
+export PATH="$PATH:$HOME/fs-test-runner"
+```
+
+O crea un symlink en una carpeta que ya esté en el `$PATH` (por ejemplo `~/.local/bin`):
+
+```bash
+ln -s $HOME/fs-test-runner/run-tests.sh ~/.local/bin/run-tests.sh
+```
+
+**Windows (Git Bash)** — en `~/.bashrc`, con la ruta en formato Git Bash:
+
+```bash
+export PATH="$PATH:/c/Users/TuUsuario/fs-test-runner"
+```
+
+**WSL** — en `~/.bashrc`, con la ruta montada de Windows:
+
+```bash
+export PATH="$PATH:/mnt/c/Users/TuUsuario/fs-test-runner"
+```
+
+Ya puedes trabajar en la carpeta de tu plugin y lanzar los tests sin cambiar de terminal:
+
+```bash
+cd ~/code/mi-plugin
+run-tests.sh --plugins-file ./Test/mis-plugins.txt
+```
+
+## 5. Probar el core
 
 Si trabajas en el propio core de FacturaScripts, `--test-core` ejecuta su suite de tests
 (`phpunit.xml`) en las 6 versiones de PHP con MySQL y PostgreSQL, sin plugins. `plugins.txt` no se usa.
@@ -222,24 +273,28 @@ En Linux: `sudo systemctl start docker`.
 ha perdido los saltos de línea de Linux. Ejecuta `dos2unix run-tests.sh docker/scripts/*` o vuelve a
 copiar la carpeta con `git config --global core.autocrlf input` activado.
 
-**`la carpeta del plugin no existe` / `no es un plugin (falta facturascripts.ini)`** — Revisa
-`plugins.txt`: la ruta debe ser la de la carpeta que contiene `facturascripts.ini`. En Windows usa
-`C:/Users/...`.
+**`la carpeta del plugin no existe` / `no es un plugin (falta facturascripts.ini)`** — Revisa el
+archivo de plugins (`plugins.txt` o el de `--plugins-file`): la ruta debe ser la de la carpeta que
+contiene `facturascripts.ini`. En Windows usa `C:/Users/...`.
 
-**`plugins.txt no tiene ninguna ruta`** — Aún no has añadido ningún plugin.
+**`no existe el archivo de plugins`** — La ruta de `--plugins-file` no encuentra el archivo. Las rutas
+relativas se resuelven contra la carpeta donde ejecutas el script; en caso de duda, usa la ruta absoluta.
 
-**`ningún plugin de plugins.txt tiene la carpeta Test/main`** — Tus tests deben estar en `Test/main`
+**`no tiene ninguna ruta`** — El archivo de plugins (el `plugins.txt` o el de `--plugins-file`) no
+contiene ninguna ruta. Añade la carpeta de tu plugin.
+
+**`ningún plugin ... tiene la carpeta Test/main`** — Tus tests deben estar en `Test/main`
 dentro del plugin.
 
 **`Test/X de MiPlugin necesita el plugin Y`** — El `install-plugins.txt` de esa carpeta pide un plugin
-que no está en `plugins.txt` ni en la misma carpeta que el tuyo. Añade su ruta a `plugins.txt`.
+que no está en el archivo de plugins ni en la misma carpeta que el tuyo. Añade su ruta.
 
 **`no se ha podido descargar el core`** — Sin internet, o GitHub ha limitado las peticiones: espera unos
 minutos y reintenta, o usa tu propio core con `--core`.
 
 **`ERROR` con `no se han podido activar los plugins`** — Mira el log. Lo más habitual es una
-dependencia que falta en `plugins.txt` (el script avisa con `AVISO: la dependencia 'X' no está en
-plugins.txt`) o un `min_version`/`min_php` del plugin que no cumple la versión probada.
+dependencia que falta en el archivo de plugins (el script avisa con `AVISO: la dependencia 'X' no está
+en la lista de plugins`) o un `min_version`/`min_php` del plugin que no cumple la versión probada.
 
 **Un test falla solo en una versión de PHP o base de datos** — Para eso sirve esto. Reprodúcelo solo
 ahí: `bash run-tests.sh --php 8.1 --db postgres --filter MiClaseTest`, y mira el log.

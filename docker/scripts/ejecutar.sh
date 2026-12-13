@@ -209,7 +209,7 @@ limpiar_al_terminar() {
 }
 
 # Ejecuta los tests de una base de datos: primero Test/main de los plugins pedidos (con todos los
-# plugins de plugins.txt activados) y después, por cada carpeta extra, una pasada aparte con solo
+# plugins de la lista activados) y después, por cada carpeta extra, una pasada aparte con solo
 # los plugins de su install-plugins.txt. Devuelve 0 si todo ha ido bien.
 probar() {
     local motor="" plugins="" pruebas="" extras="" filtro="" core_tests=0
